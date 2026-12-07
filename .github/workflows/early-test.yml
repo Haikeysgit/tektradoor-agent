@@ -1,0 +1,28 @@
+name: Early test
+# Runs the registered agents' rules over the judge's Test window on GitHub's
+# machines. Not the judge's official Test run. Never commits or pushes.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  early-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --require-hashes -r requirements.txt
+      - run: python -u scripts/early_test.py --out out
+      - if: always()
+        run: test -f out/summary.md && cat out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: early-test-results
+          path: out/
+          retention-days: 90

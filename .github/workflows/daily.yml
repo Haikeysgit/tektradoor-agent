@@ -1,0 +1,50 @@
+name: Daily run
+# Once a day, on Binance's public archive only (data.binance.vision; the
+# trading API refuses US runners): update the data store, replay both agents
+# from their start date with practice money, and keep the results as a
+# workflow artifact. This workflow never commits or pushes.
+on:
+  schedule:
+    - cron: "30 3 * * *"  # 03:30 UTC, after the archive publishes the previous day's zips
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-run
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0  # the judge's prereg check reads the submodule's git history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --require-hashes -r requirements.txt
+      - name: Run date
+        id: run-date
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - name: Restore the data store
+        uses: actions/cache@v4
+        with:
+          path: data_store
+          key: data-store-${{ steps.run-date.outputs.date }}
+          restore-keys: |
+            data-store-
+      - name: Daily run (a cache miss rebuilds the store from the archive)
+        timeout-minutes: 150
+        run: python -m agent daily --store data_store --out out
+      - name: Upload the results
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-${{ steps.run-date.outputs.date }}
+          path: out/
+          retention-days: 90
+          if-no-files-found: ignore

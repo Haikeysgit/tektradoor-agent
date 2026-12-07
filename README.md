@@ -6,8 +6,8 @@ tested. Once a day it decides trades by calling the judge's own code, so what
 runs is what was judged.
 
 Work in progress. Step 1 is the core: the practice account, the daily step
-and a replay over past data. There is no live data feed, scheduler or
-database yet.
+and a replay over past data. Step 2 is the daily run on current prices, on a
+free schedule. There is no public record or page yet.
 
 ## What runs is what was tested
 
@@ -52,6 +52,40 @@ book is flat at $10,000 on the close before `start`, the first close it
 trades. Data comes from the judge's loader (Binance archives, cached in
 `data_cache/`), from 450 days before `start`. It prints the final equity, the
 trade count and the max drawdown; `--save account.json` keeps the account.
+
+## Daily run
+
+```
+python -m agent daily [--store data_store] [--out out] [--today YYYY-MM-DD]
+```
+
+Both registered agents (`agent/live.json`: the two preregs and their shared
+start date) trade practice money from the same start. Each run:
+
+1. Updates `data_store/` (gitignored): the judge's daily panel (closes,
+   quote volumes, funding for every listed USDT-margined coin) kept as
+   compressed CSV, plus `meta.json`. Data comes only from Binance's public
+   archive, `data.binance.vision`, through the judge's own loaders. The store
+   lists which archive files exist before loading anything and never asks for
+   a file that is not there. A missing store is rebuilt from the archive.
+2. Replays each agent from its start date to the latest published day. The
+   account is a pure function of the public data, so nothing but the data
+   store carries over between runs.
+3. Writes `out/{candidate_id}.json` (the account) and `out/summary.json`
+   (equity, return since start, worst drop, open positions, the day's trades,
+   the data's last date).
+
+The archive publishes funding once a month, after the month ends. Until a
+month's funding file is out, that month's funding counts as 0 and its equity
+marks are flagged `provisional`; the next run after the file appears
+recomputes them exactly. Trades read closes only, so they never wait on
+funding. If the archive has no new day yet, the run prints `no new day` and
+changes nothing.
+
+`.github/workflows/daily.yml` runs this every day at 03:30 UTC on a free
+GitHub runner, keeps `data_store/` in the Actions cache and uploads `out/`
+as a 90-day artifact named `daily-<date>`. It has read-only access to the
+repo and never commits or pushes.
 
 ## License
 

@@ -1,0 +1,7 @@
+{
+  "start": "2026-12-09",
+  "preregs": [
+    "vendor/tektradoor-judge/prereg/01-zarattini-long.json",
+    "vendor/tektradoor-judge/prereg/02-zarattini-long-short.json"
+  ]
+}
